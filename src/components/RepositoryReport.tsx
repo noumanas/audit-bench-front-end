@@ -19,6 +19,7 @@ import { VerdictBadge } from './VerdictBadge';
 import { SeverityBadge } from './SeverityBadge';
 import { ChevronRightIcon } from './icons';
 import { FindingCard } from './FindingCard';
+import { WithdrawnFindings } from './WithdrawnFindings';
 import { PipelineBadge } from './PipelineBadge';
 import { Stage1Summary } from './Stage1Summary';
 import { FixInEditorModal } from './FixInEditorModal';
@@ -555,6 +556,7 @@ export function RepositoryReport({ scan }: { scan: ScanJob }) {
                               );
                             })
                           )}
+                          <WithdrawnFindings items={f.withdrawn} />
                         </div>
                       )}
                     </div>

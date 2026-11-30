@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Audit, FindingStatus, Severity } from '@/lib/types';
 import { VerdictBadge } from './VerdictBadge';
 import { FindingCard } from './FindingCard';
+import { WithdrawnFindings } from './WithdrawnFindings';
 import { PipelineBadge } from './PipelineBadge';
 import { Stage1Summary } from './Stage1Summary';
 import { TokenUsageNote } from './TokenUsageNote';
@@ -253,6 +254,7 @@ export function AuditReport({
           )}
         </>
       )}
+      <WithdrawnFindings items={audit.withdrawn} />
     </div>
   );
 }
