@@ -371,6 +371,20 @@ export interface Finding {
 }
 
 export type FindingStatus = 'open' | 'in_progress' | 'wont_fix';
+
+/** Why a developer won't fix a finding (matches the backend's FEEDBACK_REASONS). */
+export type FeedbackReason =
+  | 'false_positive'
+  | 'not_relevant'
+  | 'wrong_severity'
+  | 'invalid_fix'
+  | 'accepted_risk'
+  | 'other';
+
+export interface StatusFeedback {
+  reason?: FeedbackReason;
+  comment?: string;
+}
 export type FindingStatuses = Record<number, FindingStatus>;
 
 export interface Stage1FunctionRisk {
@@ -1100,6 +1114,8 @@ export interface ReviewSettings {
 /** Review usefulness over a window (backend review-quality.ts). A rate is null until there's data. */
 export interface ReviewQuality {
   days: number;
+  /** Why developers disagreed with findings, by FeedbackReason (in the app or in a PR thread). */
+  reasons?: Partial<Record<FeedbackReason, number>>;
   precision: number | null;
   acceptanceRate: number | null;
   dismissalRate: number | null;

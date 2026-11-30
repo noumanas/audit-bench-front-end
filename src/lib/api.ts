@@ -34,6 +34,7 @@ import {
   ChangePlanResult,
   Finding,
   FindingStatus,
+  StatusFeedback,
   GithubPullRequest,
   GithubRepo,
   GithubStatus,
@@ -536,17 +537,23 @@ export function republishScan(
   );
 }
 
+/** Sets a finding's triage status; with "won't fix", optionally why (recorded as review feedback). */
 export function setScanFileFindingStatus(
   scanFileId: string,
   findingIndex: number,
   status: FindingStatus,
+  feedback: StatusFeedback = {},
 ): Promise<ScanFile> {
   return fetch(
     `${API_URL}/repository/scan-files/${scanFileId}/findings/${findingIndex}`,
     {
       method: "PATCH",
       headers: { "Content-Type": "application/json", ...authHeaders() },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({
+        status,
+        reason: feedback.reason,
+        comment: feedback.comment?.trim() || undefined,
+      }),
     },
   ).then((res) => unwrap<ScanFile>(res));
 }
