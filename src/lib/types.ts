@@ -362,6 +362,12 @@ export interface Finding {
   suggestedFix: string;
   examplePatch: string | null;
   confidence: number;
+  /**
+   * Critical/high findings get a second, independent AI check before they're
+   * shown. 'uncertain' ones were downgraded to medium. Absent: not checked
+   * (lower severity, local checks, or reviews from before the check existed).
+   */
+  verification?: 'confirmed' | 'uncertain';
 }
 
 export type FindingStatus = 'open' | 'in_progress' | 'wont_fix';

@@ -111,6 +111,24 @@ export function FindingCard({
           </div>
           <div className="mt-0.5 font-mono text-[11px] text-muted-on-paper">
             {finding.category} · {Math.round(finding.confidence * 100)}% confidence
+            {finding.verification === 'confirmed' && (
+              <span
+                className="text-pass"
+                title="A second, independent check found the code that proves this finding."
+              >
+                {' '}
+                · ✓ Confirmed by a second check
+              </span>
+            )}
+            {finding.verification === 'uncertain' && (
+              <span
+                className="text-[#b45309]"
+                title="A second check couldn't confirm this from the code it could see, so it was lowered to medium. Check it yourself before acting on it."
+              >
+                {' '}
+                · Needs review
+              </span>
+            )}
           </div>
         </div>
         {status !== 'open' && (

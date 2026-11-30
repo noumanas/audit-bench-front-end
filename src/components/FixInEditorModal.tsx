@@ -10,6 +10,7 @@ import {
   aiFixAll,
   ApiError,
   CommitFixResult,
+  FixValidation,
   RecheckFixResult,
 } from '@/lib/api';
 import { monacoLanguageFor } from '@/lib/monacoLanguage';
@@ -44,6 +45,10 @@ export function FixInEditorModal({
   const [aiFixingKey, setAiFixingKey] = useState<string | null>(null);
   const [aiFixError, setAiFixError] = useState<string | null>(null);
   const [aiFixNotice, setAiFixNotice] = useState<string | null>(null);
+  // The automatic checks on the last AI fix, and the file as it was before
+  // that fix, so a fix that fails a check (or just looks wrong) can be undone.
+  const [aiFixValidation, setAiFixValidation] = useState<FixValidation | null>(null);
+  const [beforeAiFix, setBeforeAiFix] = useState<string | null>(null);
   const [fixingAll, setFixingAll] = useState(false);
 
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
@@ -102,20 +107,33 @@ export function FixInEditorModal({
     setAiFixingKey(key);
     setAiFixError(null);
     setAiFixNotice(null);
+    setAiFixValidation(null);
     try {
       const r = await aiFix(scanJobId, path, content, finding);
       // Set the model directly first — React's state update below re-renders
       // asynchronously, and jumpToLine's decoration needs to land on the
       // model that's actually showing, not whatever was there a tick ago.
+      setBeforeAiFix(content);
       editorRef.current?.setValue(r.fixedCode);
       setContent(r.fixedCode);
       setAiFixNotice(r.explanation);
+      setAiFixValidation(r.validation ?? null);
       if (finding.line != null) jumpToLine(finding.line);
     } catch (err) {
       setAiFixError(err instanceof ApiError ? err.message : 'Failed to generate an AI fix.');
     } finally {
       setAiFixingKey(null);
     }
+  };
+
+  const restoreBeforeAiFix = () => {
+    if (beforeAiFix === null) return;
+    editorRef.current?.setValue(beforeAiFix);
+    setContent(beforeAiFix);
+    setBeforeAiFix(null);
+    setAiFixNotice(null);
+    setAiFixValidation(null);
+    setRecheckResult(null);
   };
 
   const handleRecheck = async () => {
@@ -138,13 +156,19 @@ export function FixInEditorModal({
     setFixingAll(true);
     setAiFixError(null);
     setAiFixNotice(null);
+    setAiFixValidation(null);
     setRecheckError(null);
     try {
       const r = await aiFixAll(scanJobId, path, content, findings);
+      setBeforeAiFix(content);
       editorRef.current?.setValue(r.fixedCode);
       setContent(r.fixedCode);
       setAiFixNotice(r.explanation);
+      setAiFixValidation(r.validation ?? null);
 
+      // A fix that failed its checks (doesn't parse, came back cut off) isn't
+      // worth an AI recheck: the user should restore or edit it first.
+      if (r.validation?.status === 'failed') return;
       setRechecking(true);
       try {
         const rr = await recheckFix(scanJobId, path, r.fixedCode);
@@ -210,10 +234,11 @@ export function FixInEditorModal({
           <div className="flex w-[380px] shrink-0 flex-col overflow-hidden">
             <div className="flex-1 overflow-y-auto p-4">
               {aiFixNotice && (
-                <div className="mb-3 rounded-lg border border-cobalt/40 bg-cobalt/10 px-3.5 py-2.5 text-[13px] text-cobalt">
-                  <span className="font-semibold">AI applied a fix.</span> {aiFixNotice} Review the change in the
-                  editor, then commit when ready.
-                </div>
+                <AiFixNotice
+                  explanation={aiFixNotice}
+                  validation={aiFixValidation}
+                  onRestore={beforeAiFix !== null ? restoreBeforeAiFix : undefined}
+                />
               )}
               {aiFixError && (
                 <div className="mb-3 rounded-lg border border-critical/40 bg-critical/10 px-3.5 py-2.5 text-[13px] text-critical">
@@ -246,7 +271,7 @@ export function FixInEditorModal({
                     {!recheckResult.resolved && (
                       <div className="mt-1 text-[11px] opacity-75">
                         The re-check is a fresh, independent audit of the whole file — it doesn&apos;t verify only the
-                        findings you asked to fix, so "new" findings above aren&apos;t necessarily a failed fix.
+                        findings you asked to fix, so &ldquo;new&rdquo; findings above aren&apos;t necessarily a failed fix.
                       </div>
                     )}
                   </div>
@@ -368,6 +393,51 @@ export function FixInEditorModal({
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+const NOTICE_STYLE: Record<FixValidation['status'] | 'unknown', { box: string; title: string }> = {
+  passed: { box: 'border-cobalt/40 bg-cobalt/10 text-cobalt', title: 'AI applied a fix.' },
+  failed: { box: 'border-critical/40 bg-critical/10 text-[#F3B7BF]', title: 'This AI fix failed an automatic check.' },
+  not_checked: { box: 'border-[#d97706]/40 bg-[#d97706]/10 text-[#f0a64a]', title: 'AI applied a suggested fix.' },
+  unknown: { box: 'border-cobalt/40 bg-cobalt/10 text-cobalt', title: 'AI applied a fix.' },
+};
+
+/**
+ * What the AI changed and what was checked automatically, kept apart: a fix
+ * is shown as checked only when the backend's checks passed, and one that
+ * failed says so plainly and offers to put the original back.
+ */
+function AiFixNotice({
+  explanation,
+  validation,
+  onRestore,
+}: {
+  explanation: string;
+  validation: FixValidation | null;
+  onRestore?: () => void;
+}) {
+  const style = NOTICE_STYLE[validation?.status ?? 'unknown'];
+  const warnings = validation?.checks.filter((c) => c.status === 'warning') ?? [];
+  return (
+    <div className={`mb-3 rounded-lg border px-3.5 py-2.5 text-[13px] ${style.box}`}>
+      <p>
+        <span className="font-semibold">{style.title}</span> {explanation}
+      </p>
+      <p className="mt-1.5">
+        {validation ? validation.summary : 'Review the change in the editor before committing.'}
+      </p>
+      {warnings.map((w) => (
+        <p key={w.name} className="mt-1.5">
+          ⚠️ {w.detail}
+        </p>
+      ))}
+      {onRestore && (
+        <button onClick={onRestore} className="mt-2 font-semibold underline underline-offset-2 hover:no-underline">
+          Restore the original file
+        </button>
+      )}
     </div>
   );
 }

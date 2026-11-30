@@ -636,11 +636,24 @@ export function recheckFix(
   }).then((res) => unwrap<RecheckFixResult>(res));
 }
 
+/** Automatic checks the backend runs on an AI fix before it is shown (fix/fix-validation.ts). */
+export interface FixValidation {
+  status: "passed" | "failed" | "not_checked";
+  checks: Array<{
+    name: "changed" | "complete" | "syntax" | "exports" | "size";
+    status: "passed" | "failed" | "warning" | "skipped";
+    detail: string;
+  }>;
+  summary: string;
+}
+
 export interface AiFixResult {
   /** The model's root-cause analysis, elicited before fixedCode to improve fix quality — not shown by default, available if useful. */
   reasoning: string;
   fixedCode: string;
   explanation: string;
+  /** Absent from a backend deployed before fix checks existed. */
+  validation?: FixValidation;
 }
 
 export function aiFix(
