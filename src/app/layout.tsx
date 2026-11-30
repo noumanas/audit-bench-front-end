@@ -4,7 +4,7 @@ import { PageTransition } from '@/components/motion/PageTransition';
 import { SmoothScroll } from '@/components/motion/SmoothScroll';
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
-import { Outfit } from "next/font/google";
+import localFont from "next/font/local";
 import { AuthProvider } from "@/lib/AuthContext";
 import { Navbar } from "@/components/Navbar";
 import { WebVitalsReporter } from "@/components/WebVitalsReporter";
@@ -14,10 +14,14 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo";
 import "./globals.css";
 
 // Brand typeface (Brand Book: "Outfit. All the way."). Light for display,
-// regular for headings and body, medium for labels and UI.
-const outfit = Outfit({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
+// regular for headings and body, medium for labels and UI. Self-hosted (one
+// variable file covering weights 300-700, latin subset, from Google Fonts
+// under the SIL Open Font License, see ./fonts/OFL.txt), so a build never
+// depends on downloading fonts: Cloud Build failed when it couldn't.
+const outfit = localFont({
+  src: "./fonts/outfit-latin-wght.woff2",
+  weight: "300 700",
+  style: "normal",
   variable: "--font-outfit",
   display: "swap",
 });
