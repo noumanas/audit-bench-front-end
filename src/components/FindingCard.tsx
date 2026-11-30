@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Finding, FindingStatus } from '@/lib/types';
+import { FeedbackReason, Finding, FindingStatus, StatusFeedback } from '@/lib/types';
 import { SeverityBadge } from './SeverityBadge';
 import { ChevronRightIcon, SparkleIcon } from './icons';
 
@@ -25,6 +25,15 @@ const STATUS_PILL: Record<FindingStatus, string> = {
   wont_fix: 'border-paper-line bg-paper text-muted-on-paper',
 };
 
+const REASONS: Array<{ key: FeedbackReason; label: string }> = [
+  { key: 'false_positive', label: "False positive: the issue isn't there" },
+  { key: 'not_relevant', label: 'Not related to this change' },
+  { key: 'wrong_severity', label: 'Real, but the severity is wrong' },
+  { key: 'invalid_fix', label: 'Real, but the suggested fix is wrong' },
+  { key: 'accepted_risk', label: 'Real, and we accept the risk' },
+  { key: 'other', label: 'Other' },
+];
+
 export function FindingCard({
   finding,
   defaultOpen = false,
@@ -39,6 +48,8 @@ export function FindingCard({
   status = 'open',
   onStatusChange,
   statusUpdating = false,
+  askWhyWontFix = false,
+  diffReview = false,
 }: {
   finding: Finding;
   defaultOpen?: boolean;
@@ -59,10 +70,32 @@ export function FindingCard({
   /** Triage state — defaults to 'open' when the caller doesn't track status (e.g. a preview card). */
   status?: FindingStatus;
   /** When provided, shows Open / In progress / Won't fix buttons inside the card. */
-  onStatusChange?: (status: FindingStatus) => void;
+  onStatusChange?: (status: FindingStatus, feedback?: StatusFeedback) => void;
   statusUpdating?: boolean;
+  /** Ask why before marking "won't fix" (only where the answer is recorded as review feedback). */
+  askWhyWontFix?: boolean;
+  /** A pull request review: "not relevant" means not related to the change. */
+  diffReview?: boolean;
 }) {
   const [innerOpen, setInnerOpen] = useState(defaultOpen);
+  const [askingWhy, setAskingWhy] = useState(false);
+  const [reason, setReason] = useState<FeedbackReason | null>(null);
+  const [comment, setComment] = useState('');
+  const chooseStatus = (s: FindingStatus) => {
+    if (s === status) return;
+    if (s === 'wont_fix' && askWhyWontFix) {
+      setAskingWhy(true);
+      return;
+    }
+    setAskingWhy(false);
+    onStatusChange?.(s);
+  };
+  const saveWontFix = (withReason: boolean) => {
+    onStatusChange?.('wont_fix', withReason && reason ? { reason, comment } : {});
+    setAskingWhy(false);
+    setReason(null);
+    setComment('');
+  };
   const open = controlledOpen ?? innerOpen;
   const toggle = () => {
     const next = !open;
@@ -202,7 +235,7 @@ export function FindingCard({
                 {(Object.keys(STATUS_LABEL) as FindingStatus[]).map((s) => (
                   <button
                     key={s}
-                    onClick={() => s !== status && onStatusChange(s)}
+                    onClick={() => chooseStatus(s)}
                     disabled={statusUpdating}
                     aria-pressed={status === s}
                     className={`cursor-pointer rounded px-2.5 py-1 text-[12px] font-medium disabled:cursor-wait ${
@@ -214,6 +247,63 @@ export function FindingCard({
                 ))}
               </div>
               {statusUpdating && <span className="text-[11px] text-muted-on-paper">Saving…</span>}
+            </div>
+          )}
+
+          {askingWhy && (
+            <div className="rounded-md border border-paper-line bg-paper px-3 py-2.5">
+              <div className="text-[12.5px] font-semibold text-black">Why won&rsquo;t you fix it?</div>
+              <p className="mt-0.5 text-[11.5px] text-muted-on-paper">
+                Your answer helps the reviewer stop repeating the same mistake. Optional.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Reason">
+                {REASONS.map((r) => (
+                  <button
+                    key={r.key}
+                    role="radio"
+                    aria-checked={reason === r.key}
+                    onClick={() => setReason(reason === r.key ? null : r.key)}
+                    className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11.5px] ${
+                      reason === r.key
+                        ? 'border-black bg-black text-white'
+                        : 'border-paper-line bg-paper-card text-black hover:border-black'
+                    }`}
+                  >
+                    {r.key === 'not_relevant' && !diffReview ? 'Not relevant here' : r.label}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                maxLength={1000}
+                rows={2}
+                placeholder="What did it get wrong? (optional)"
+                aria-label="What did the finding get wrong?"
+                className="mt-2 w-full resize-y rounded-md border border-paper-line bg-paper-card px-2.5 py-1.5 text-[12.5px] text-black placeholder:text-muted-on-paper focus:border-cobalt focus:outline-none"
+              />
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => saveWontFix(true)}
+                  disabled={!reason || statusUpdating}
+                  className="cursor-pointer rounded-md bg-black px-3 py-1.5 text-[12px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Mark won&rsquo;t fix
+                </button>
+                <button
+                  onClick={() => saveWontFix(false)}
+                  disabled={statusUpdating}
+                  className="cursor-pointer rounded-md px-2 py-1.5 text-[12px] text-muted-on-paper hover:text-black"
+                >
+                  Skip the reason
+                </button>
+                <button
+                  onClick={() => setAskingWhy(false)}
+                  className="ml-auto cursor-pointer text-[12px] text-muted-on-paper hover:text-black"
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           )}
         </div>

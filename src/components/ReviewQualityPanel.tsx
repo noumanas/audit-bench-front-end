@@ -1,4 +1,13 @@
-import type { ReviewQuality } from '@/lib/types';
+import type { FeedbackReason, ReviewQuality } from '@/lib/types';
+
+const REASON_LABEL: Record<FeedbackReason, string> = {
+  false_positive: 'False positive',
+  not_relevant: 'Not related to the change',
+  wrong_severity: 'Wrong severity',
+  invalid_fix: 'Suggested fix was wrong',
+  accepted_risk: 'Risk accepted',
+  other: 'Other',
+};
 
 const pct = (r: number | null) => (r == null ? '–' : `${Math.round(r * 100)}%`);
 const num = (n: number | null) => (n == null ? '–' : n.toLocaleString());
@@ -13,6 +22,10 @@ export function ReviewQualityPanel({ data, scope }: { data: ReviewQuality; scope
   const d = data.discussion;
   const disputed = d.withdrawn + d.upheld + d.downgraded;
   const noOutcomes = data.findingsWithOutcome === 0;
+  const reasons = (Object.entries(data.reasons ?? {}) as Array<[FeedbackReason, number]>)
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const reasonTotal = reasons.reduce((n, [, c]) => n + c, 0);
 
   return (
     <div className="space-y-3">
@@ -50,6 +63,25 @@ export function ReviewQualityPanel({ data, scope }: { data: ReviewQuality; scope
             {pct(d.withdrawnRate)} of disputed findings were withdrawn and {pct(d.severityOverstatedRate)} were
             overstated. A high withdrawn rate means first reviews are raising things they shouldn&apos;t.
           </p>
+        )}
+        {reasons.length > 0 && (
+          <div className="mt-3 border-t border-ink-line pt-2.5">
+            <div className="mb-1.5 text-[11px] font-semibold text-[#d4d4d4]">Reasons given</div>
+            <ul className="space-y-1">
+              {reasons.map(([key, n]) => (
+                <li key={key} className="flex items-center gap-2 text-[11.5px]">
+                  <span className="w-44 shrink-0 text-muted-on-ink">{REASON_LABEL[key] ?? key}</span>
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink-line">
+                    <span
+                      className="block h-full rounded-full bg-cobalt"
+                      style={{ width: `${Math.round((n / reasonTotal) * 100)}%` }}
+                    />
+                  </span>
+                  <span className="w-8 text-right font-mono text-white tabular-nums">{n}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
 

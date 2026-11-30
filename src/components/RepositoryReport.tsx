@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   FindingStatuses,
   FindingStatus,
+  StatusFeedback,
   ScanJob,
   ScanFile,
   Severity,
@@ -83,11 +84,16 @@ export function RepositoryReport({ scan }: { scan: ScanJob }) {
   const [statusOverrides, setStatusOverrides] = useState<Record<string, FindingStatuses>>({});
   const [updatingKey, setUpdatingKey] = useState<string | null>(null);
 
-  const handleStatusChange = async (scanFileId: string, index: number, status: FindingStatus) => {
+  const handleStatusChange = async (
+    scanFileId: string,
+    index: number,
+    status: FindingStatus,
+    feedback?: StatusFeedback,
+  ) => {
     const key = `${scanFileId}:${index}`;
     setUpdatingKey(key);
     try {
-      const updated = await setScanFileFindingStatus(scanFileId, index, status);
+      const updated = await setScanFileFindingStatus(scanFileId, index, status, feedback);
       setStatusOverrides((prev) => ({ ...prev, [scanFileId]: updated.findingStatuses ?? {} }));
     } catch {
       // Non-critical — the dropdown just won't reflect the change; the card stays interactive to retry.
@@ -540,8 +546,11 @@ export function RepositoryReport({ scan }: { scan: ScanJob }) {
                                   key={i}
                                   finding={finding}
                                   status={statuses[i] ?? 'open'}
-                                  onStatusChange={(status) => handleStatusChange(f.id, i, status)}
+                                  onStatusChange={(status, feedback) => handleStatusChange(f.id, i, status, feedback)}
                                   statusUpdating={updatingKey === `${f.id}:${i}`}
+                                  // Uploaded zips have no repository, so there's nowhere to record why.
+                                  askWhyWontFix={scan.sourceType !== 'zip'}
+                                  diffReview={isDiffReview}
                                 />
                               );
                             })
