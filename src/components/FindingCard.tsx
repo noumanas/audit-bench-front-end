@@ -25,6 +25,49 @@ const STATUS_PILL: Record<FindingStatus, string> = {
   wont_fix: 'border-paper-line bg-paper text-muted-on-paper',
 };
 
+/**
+ * What a finding rests on, shown instead of a bare confidence score: a
+ * second check proved it, a deterministic tool found it, a second check
+ * couldn't prove it, or it's an AI finding nobody re-checked.
+ */
+type Basis = 'verified' | 'tool' | 'needs_review' | 'ai' | 'unknown';
+
+function basisOf(f: Finding): Basis {
+  if (f.verification === 'confirmed') return 'verified';
+  if (f.verification === 'uncertain') return 'needs_review';
+  if (f.source === 'tool') return 'tool';
+  if (f.source === 'ai') return 'ai';
+  return 'unknown';
+}
+
+const BASIS: Record<Exclude<Basis, 'unknown'>, { label: string; tone: string; box: string; explain: string }> = {
+  verified: {
+    label: '✓ Verified',
+    tone: 'text-pass',
+    box: 'border-pass/30 bg-pass/5',
+    explain: 'A second, independent check tested this against the code and found the lines that prove it.',
+  },
+  tool: {
+    label: 'Found by a code check',
+    tone: 'text-cobalt',
+    box: 'border-cobalt/30 bg-cobalt/5',
+    explain: 'Found by a deterministic check (a linter, Ruff, the compiler or a rule), not by AI.',
+  },
+  needs_review: {
+    label: 'Needs review',
+    tone: 'text-[#b45309]',
+    box: 'border-[#b45309]/30 bg-[#b45309]/5',
+    explain:
+      "A second check couldn't prove this from the code it could see. It may depend on a caller, a validator or a setting it wasn't shown, so it was lowered to medium. Check it before acting on it.",
+  },
+  ai: {
+    label: 'AI finding',
+    tone: 'text-muted-on-paper',
+    box: 'border-paper-line bg-paper',
+    explain: 'Found by the AI review and not independently checked: only critical and high findings get a second check.',
+  },
+};
+
 const REASONS: Array<{ key: FeedbackReason; label: string }> = [
   { key: 'false_positive', label: "False positive: the issue isn't there" },
   { key: 'not_relevant', label: 'Not related to this change' },
@@ -78,6 +121,8 @@ export function FindingCard({
   diffReview?: boolean;
 }) {
   const [innerOpen, setInnerOpen] = useState(defaultOpen);
+  const basis = basisOf(finding);
+  const confidence = `${Math.round(finding.confidence * 100)}%`;
   const [askingWhy, setAskingWhy] = useState(false);
   const [reason, setReason] = useState<FeedbackReason | null>(null);
   const [comment, setComment] = useState('');
@@ -143,23 +188,12 @@ export function FindingCard({
             </span>
           </div>
           <div className="mt-0.5 font-mono text-[11px] text-muted-on-paper">
-            {finding.category} · {Math.round(finding.confidence * 100)}% confidence
-            {finding.verification === 'confirmed' && (
-              <span
-                className="text-pass"
-                title="A second, independent check found the code that proves this finding."
-              >
-                {' '}
-                · ✓ Confirmed by a second check
-              </span>
-            )}
-            {finding.verification === 'uncertain' && (
-              <span
-                className="text-[#b45309]"
-                title="A second check couldn't confirm this from the code it could see, so it was lowered to medium. Check it yourself before acting on it."
-              >
-                {' '}
-                · Needs review
+            {finding.category} ·{' '}
+            {basis === 'unknown' ? (
+              `${confidence} confidence`
+            ) : (
+              <span className={BASIS[basis].tone} title={BASIS[basis].explain}>
+                {BASIS[basis].label}
               </span>
             )}
           </div>
@@ -195,32 +229,74 @@ export function FindingCard({
 
       {open && (
         <div className="space-y-3 border-t border-paper-line px-3.5 pt-3 pb-3.5">
-          <p className="text-[13.5px] leading-relaxed text-black">{finding.description}</p>
+          <Section title="Why it matters">
+            <p className="text-[13.5px] leading-relaxed text-black">{finding.description}</p>
+          </Section>
 
-          <div>
-            <div className="mb-1 text-[11px] font-medium tracking-wide text-muted-on-paper uppercase">
-              Root cause
+          {finding.evidence && (
+            <Section title="Evidence">
+              <pre className="overflow-x-auto rounded-md bg-ink p-3 font-mono text-[12px] leading-relaxed whitespace-pre text-white">
+                {finding.evidence}
+              </pre>
+            </Section>
+          )}
+
+          {finding.failureScenario && (
+            <Section title="What goes wrong">
+              <p className="text-[13px] leading-relaxed text-black">{finding.failureScenario}</p>
+            </Section>
+          )}
+
+          {finding.testEvidence && (
+            <Section title="Tests">
+              <p className="text-[13px] leading-relaxed text-black">{finding.testEvidence}</p>
+            </Section>
+          )}
+
+          {basis !== 'unknown' && (
+            <div className={`rounded-md border px-3 py-2.5 ${BASIS[basis].box}`}>
+              <div className={`mb-1 text-[11px] font-medium tracking-wide uppercase ${BASIS[basis].tone}`}>
+                How this was found · {BASIS[basis].label}
+              </div>
+              <p className="text-[12.5px] leading-relaxed text-black">
+                {BASIS[basis].explain}
+                {basis === 'tool' && <> {finding.rootCause}</>}
+                {basis === 'ai' && <> The reviewer rated its own confidence {confidence}.</>}
+              </p>
+              {!finding.evidence && basis !== 'tool' && (
+                <p className="mt-1 text-[12px] text-muted-on-paper">No code was quoted as evidence for this finding.</p>
+              )}
             </div>
-            <p className="text-[13px] leading-relaxed text-black">{finding.rootCause}</p>
-          </div>
+          )}
 
-          <div className="rounded-md border border-pass/25 bg-pass/5 px-3 py-2.5">
-            <div className="mb-1 text-[11px] font-medium tracking-wide text-pass uppercase">Suggested fix</div>
+          {basis !== 'tool' && (
+            <Section title="Root cause">
+              <p className="text-[13px] leading-relaxed text-black">{finding.rootCause}</p>
+            </Section>
+          )}
+
+          <div className="rounded-md border border-paper-line bg-paper px-3 py-2.5">
+            <div className="mb-1 text-[11px] font-medium tracking-wide text-muted-on-paper uppercase">Suggested fix</div>
             <p className="text-[13px] leading-relaxed text-black">{finding.suggestedFix}</p>
             {finding.examplePatch && <PatchBlock patch={finding.examplePatch} />}
             {onFixWithAi && (
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onFixWithAi();
-                }}
-                disabled={fixingWithAi || fixWithAiDisabled}
-                className="mt-2.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md bg-cobalt px-3 py-1.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <SparkleIcon className="h-3.5 w-3.5" />
-                {fixingWithAi ? 'Asking AI…' : 'Fix with AI'}
-                <span className="rounded bg-white/20 px-1 py-0.5 text-[9px] tracking-wide uppercase">Pro</span>
-              </button>
+              <>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onFixWithAi();
+                  }}
+                  disabled={fixingWithAi || fixWithAiDisabled}
+                  className="mt-2.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-cobalt bg-paper-card px-3 py-1.5 text-xs font-bold text-cobalt hover:bg-cobalt hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <SparkleIcon className="h-3.5 w-3.5" />
+                  {fixingWithAi ? 'Asking AI…' : 'Draft a fix with AI'}
+                  <span className="rounded bg-cobalt/15 px-1 py-0.5 text-[9px] tracking-wide uppercase">Pro</span>
+                </button>
+                <p className="mt-1 text-center text-[11px] text-muted-on-paper">
+                  Optional. It only fills the editor; nothing is committed until you choose to.
+                </p>
+              </>
             )}
           </div>
 
@@ -308,6 +384,15 @@ export function FindingCard({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <div className="mb-1 text-[11px] font-medium tracking-wide text-muted-on-paper uppercase">{title}</div>
+      {children}
     </div>
   );
 }

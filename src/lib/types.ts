@@ -368,6 +368,23 @@ export interface Finding {
    * (lower severity, local checks, or reviews from before the check existed).
    */
   verification?: 'confirmed' | 'uncertain';
+  /** 'tool': found by a deterministic local check (linter, Ruff, compiler, rule); 'ai': by the AI review. Absent on older results. */
+  source?: 'ai' | 'tool';
+  /** The code that shows the problem, with line numbers. */
+  evidence?: string | null;
+  /** A concrete input or state, and the wrong result it produces. */
+  failureScenario?: string | null;
+  /** What the repository's tests say about this case. */
+  testEvidence?: string | null;
+}
+
+/** A finding the independent second check withdrew, with its reason. */
+export interface WithdrawnFinding {
+  title: string;
+  severity: string;
+  category: string;
+  line: number | null;
+  reason: string;
 }
 
 export type FindingStatus = 'open' | 'in_progress' | 'wont_fix';
@@ -414,6 +431,8 @@ export interface Audit {
   findings: Finding[];
   findingStatuses: FindingStatuses | null;
   stage1: Stage1Result | null;
+  /** Findings the second check withdrew. Null when none were. */
+  withdrawn?: WithdrawnFinding[] | null;
   aiInvoked: boolean;
   fromCache: boolean;
   inputTokens: number;
@@ -430,6 +449,8 @@ export interface ScanFile {
   findings: Finding[];
   findingStatuses: FindingStatuses | null;
   stage1: Stage1Result | null;
+  /** Findings the second check withdrew. Null when none were. */
+  withdrawn?: WithdrawnFinding[] | null;
   aiInvoked: boolean;
   fromCache: boolean;
   createdAt: string;
