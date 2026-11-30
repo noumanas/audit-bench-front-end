@@ -1124,12 +1124,32 @@ export interface ReviewThresholds {
   deepNesting: number;
   veryHighComplexity: number;
   optionalSuggestions: boolean;
+  /** Analysis steps switched off. Absent from servers older than the setting. */
+  disabledTools?: ReviewTool[];
 }
+
+/** Analysis steps a team can switch off (backend REVIEW_TOOLS). The secrets scan always runs. */
+export type ReviewTool =
+  | 'eslint'
+  | 'typescript'
+  | 'ruff'
+  | 'python-rules'
+  | 'language-rules'
+  | 'iac'
+  | 'semgrep'
+  | 'complexity'
+  | 'second-check'
+  | 'repo-context'
+  | 'dependencies';
 
 export interface ReviewSettings {
   thresholds: ReviewThresholds;
   defaults: ReviewThresholds;
   limits: Record<'minConfidence' | 'severeMinConfidence' | 'deepNesting' | 'veryHighComplexity', { min: number; max: number }>;
+  /** The tools this server knows; absent from older servers (then the tools section is hidden). */
+  tools?: ReviewTool[];
+  /** External programs: whether this server has them. */
+  installed?: { ruff: boolean; semgrep: boolean };
 }
 
 /** Review usefulness over a window (backend review-quality.ts). A rate is null until there's data. */
