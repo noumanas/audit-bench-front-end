@@ -19,6 +19,7 @@ import type {
   ReviewRuleKind,
   ReviewSettings,
   ReviewThresholds,
+  ReviewTool,
 } from '@/lib/types';
 import { ReviewQualityPanel } from '@/components/ReviewQualityPanel';
 import { RequireAuth } from '@/components/RequireAuth';
@@ -442,6 +443,46 @@ const STRICTNESS_FIELDS: Array<{
   },
 ];
 
+const TOOL_GROUPS: Array<{ title: string; note: string; tools: Array<{ key: ReviewTool; label: string; hint: string }> }> = [
+  {
+    title: 'Local checks',
+    note: 'Free: they run on our server before any AI is used.',
+    tools: [
+      { key: 'eslint', label: 'ESLint', hint: 'Lint rules for JavaScript and TypeScript.' },
+      { key: 'typescript', label: 'TypeScript compiler', hint: 'Syntax and type errors in TypeScript and JavaScript.' },
+      { key: 'ruff', label: 'Ruff', hint: 'Python: Bandit’s security rules, undefined names and syntax errors.' },
+      { key: 'python-rules', label: 'Python rules', hint: 'Hardcoded credentials, debug mode, SQL strings passed to execute().' },
+      { key: 'language-rules', label: 'Rules for other languages', hint: 'C#, Java, Go, PHP, Ruby and more: SQL built from values, risky APIs.' },
+      { key: 'iac', label: 'Infrastructure rules', hint: 'Dockerfile, Kubernetes and Terraform settings.' },
+      { key: 'semgrep', label: 'Semgrep', hint: 'Semgrep’s community rules.' },
+      { key: 'complexity', label: 'Complexity findings', hint: 'Deeply nested or very branchy functions.' },
+    ],
+  },
+  {
+    title: 'AI review',
+    note: 'These use AI tokens. Turning them off makes reviews cheaper and less accurate.',
+    tools: [
+      {
+        key: 'second-check',
+        label: 'Second check of serious findings',
+        hint: 'One extra AI call when a file has a critical or high finding; withdraws the ones the code disproves.',
+      },
+      {
+        key: 'repo-context',
+        label: 'Code from the rest of the repository',
+        hint: 'On pull requests, shows the reviewer the functions a change calls, its callers and its tests.',
+      },
+    ],
+  },
+  {
+    title: 'Pull requests',
+    note: '',
+    tools: [{ key: 'dependencies', label: 'Dependency vulnerabilities', hint: 'Checks changed dependency files against OSV.dev.' }],
+  },
+];
+
+const sameTools = (a: ReviewTool[] = [], b: ReviewTool[] = []) => a.length === b.length && a.every((t) => b.includes(t));
+
 function StrictnessCard({ canTune, team }: { canTune: boolean; team: boolean }) {
   const [settings, setSettings] = useState<ReviewSettings | null>(null);
   const [draft, setDraft] = useState<ReviewThresholds | null>(null);
@@ -458,7 +499,19 @@ function StrictnessCard({ canTune, team }: { canTune: boolean; team: boolean }) 
   }, []);
   if (!settings || !draft) return null;
 
-  const changed = (Object.keys(draft) as (keyof ReviewThresholds)[]).some((k) => draft[k] !== settings.thresholds[k]);
+  const changed = (Object.keys(draft) as (keyof ReviewThresholds)[]).some((k) =>
+    k === 'disabledTools' ? !sameTools(draft.disabledTools, settings.thresholds.disabledTools) : draft[k] !== settings.thresholds[k],
+  );
+  const known = new Set(settings.tools ?? []);
+  const disabled = new Set(draft.disabledTools ?? []);
+  const toggleTool = (tool: ReviewTool, on: boolean) => {
+    const next = new Set(disabled);
+    if (on) next.delete(tool);
+    else next.add(tool);
+    setDraft({ ...draft, disabledTools: [...next] });
+  };
+  const notInstalled = (tool: ReviewTool) =>
+    (tool === 'ruff' && settings.installed?.ruff === false) || (tool === 'semgrep' && settings.installed?.semgrep === false);
   const save = async (next: ReviewThresholds) => {
     setBusy(true);
     setMessage(null);
@@ -529,6 +582,47 @@ function StrictnessCard({ canTune, team }: { canTune: boolean; team: boolean }) 
           </span>
         </span>
       </label>
+      {known.size > 0 && (
+        <div className="mt-6 border-t border-ink-line pt-4">
+          <h3 className="text-[13px] font-bold text-white">Analysis tools</h3>
+          <p className="mt-1 text-[12px] leading-relaxed text-muted-on-ink">
+            Switch off the checks your team doesn&rsquo;t want. The secrets scan always runs.
+          </p>
+          {TOOL_GROUPS.map((group) => {
+            const tools = group.tools.filter((t) => known.has(t.key));
+            if (!tools.length) return null;
+            return (
+              <fieldset key={group.title} className="mt-3">
+                <legend className="text-[11px] font-semibold tracking-wide text-[#d4d4d4] uppercase">{group.title}</legend>
+                {group.note && <p className="mt-0.5 text-[11px] text-muted-on-ink">{group.note}</p>}
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {tools.map((t) => (
+                    <label key={t.key} htmlFor={`tool-${t.key}`} className="flex items-start gap-2.5 text-[12px] text-white">
+                      <input
+                        id={`tool-${t.key}`}
+                        type="checkbox"
+                        checked={!disabled.has(t.key)}
+                        disabled={!canTune || busy}
+                        onChange={(e) => toggleTool(t.key, e.target.checked)}
+                        className="mt-0.5 accent-[#7546f4]"
+                      />
+                      <span>
+                        <span className="font-semibold">{t.label}</span>
+                        <span className="block text-[11px] leading-snug text-muted-on-ink">
+                          {t.hint}
+                          {notInstalled(t.key) && (
+                            <span className="text-[#F0CE9A]"> Not installed on this server, so it doesn&rsquo;t run either way.</span>
+                          )}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            );
+          })}
+        </div>
+      )}
       {canTune && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <button
