@@ -109,6 +109,8 @@ function BreakdownCard({
   list?: Array<{ repo: string; value: number }>;
   format?: (v: number) => string;
 }) {
+  // The longest bar's value, worked out once for the whole list.
+  const max = Math.max(1, ...(list ?? []).map((x) => x.value));
   return (
     <div className="flex flex-col overflow-hidden rounded-lg border border-ink-line bg-ink-soft">
       <div className="p-4">
@@ -128,7 +130,6 @@ function BreakdownCard({
           {list && list.length ? (
             <ul className="space-y-1.5">
               {list.map((r) => {
-                const max = Math.max(...list.map((x) => x.value), 1);
                 return (
                   <li key={r.repo} className="flex items-center gap-3 text-[12.5px]">
                     <span className="w-2/5 min-w-0 truncate text-white" title={r.repo}>
