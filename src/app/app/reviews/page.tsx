@@ -32,7 +32,8 @@ function toRows(scans: ScanJob[]): PrRow[] {
   const groups = new Map<string, ScanJob[]>();
   for (const s of scans) {
     if (!PR_SOURCES.has(s.sourceType)) continue;
-    const key = `${s.sourceType}:${s.sourceName.toLowerCase()}`;
+    // One pull request however it was reviewed: manual and automatic GitLab reviews name it differently, but share its URL.
+    const key = `${s.sourceType}:${(s.pullRequestUrl || s.sourceName).trim().toLowerCase()}`;
     groups.set(key, [...(groups.get(key) ?? []), s]);
   }
   return [...groups.entries()]
