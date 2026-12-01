@@ -397,7 +397,14 @@ const TOOL_GROUPS: Array<{ title: string; note: string; tools: Array<{ key: Revi
   {
     title: 'Pull requests',
     note: '',
-    tools: [{ key: 'dependencies', label: 'Dependency vulnerabilities', hint: 'Checks changed dependency files against OSV.dev.' }],
+    tools: [
+      { key: 'dependencies', label: 'Dependency vulnerabilities', hint: 'Checks changed dependency files against OSV.dev.' },
+      {
+        key: 'diagram',
+        label: 'Diagram in the PR summary',
+        hint: 'A flowchart of how the change works, drawn in the same AI call as the summary (GitHub).',
+      },
+    ],
   },
 ];
 

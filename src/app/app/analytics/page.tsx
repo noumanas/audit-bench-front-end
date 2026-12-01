@@ -166,6 +166,11 @@ function ReviewsTab({ report }: { report: PrReviewReport | null }) {
 
   return (
     <>
+      {report.truncated && (
+        <p className="mb-4 text-[12.5px] text-[#F0CE9A]">
+          This window holds more activity than one report reads, so these numbers are partial. Pick a shorter window or a single repository.
+        </p>
+      )}
       <SectionTitle>Overview</SectionTitle>
       <div className="mb-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <KpiTile label="Pull requests" value={c.pullRequests} delta={<Delta pct={change(c.pullRequests, p.pullRequests)} goodWhen="up" />} />

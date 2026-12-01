@@ -718,6 +718,8 @@ export interface ReportFinding {
   line: number | null;
   sourceName: string;
   sourceType: string;
+  /** The repository, the same for manual and automatic reviews. Absent from older servers. */
+  repo?: string;
   pullRequest: boolean;
   pullRequestUrl: string | null;
   createdAt: string;
@@ -729,6 +731,8 @@ export interface ReportFinding {
 /** Findings across scans and PR reviews: the Security page and Analytics → Bugs caught. */
 export interface FindingsReport {
   windowDays: number;
+  /** The range held more rows than one report reads: the numbers are partial. */
+  truncated?: boolean;
   scope: 'security' | 'all';
   open: Record<ReportSeverity, { findings: number; reviews: number }>;
   byDay: Array<{ date: string } & Record<ReportSeverity, number>>;
@@ -749,6 +753,7 @@ export interface PrPeriodTotals {
 /** Analytics → PR reviews (backend analytics/pr-review-report.ts). */
 export interface PrReviewReport {
   windowDays: number;
+  truncated?: boolean;
   current: PrPeriodTotals;
   previous: PrPeriodTotals;
   byDay: Array<{ date: string; reviews: number; pullRequests: number; bugs: number; avgReviewSeconds: number | null } & Record<ReportSeverity, number>>;
@@ -1210,7 +1215,8 @@ export type ReviewTool =
   | 'complexity'
   | 'second-check'
   | 'repo-context'
-  | 'dependencies';
+  | 'dependencies'
+  | 'diagram';
 
 export interface ReviewSettings {
   thresholds: ReviewThresholds;

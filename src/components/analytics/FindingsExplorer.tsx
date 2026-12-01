@@ -178,7 +178,11 @@ export function FindingsExplorer({
   const shown = rows.slice(page * PAGE, page * PAGE + PAGE);
   const cardSeverities: ReportSeverity[] = scope === 'security' ? ['critical', 'high', 'medium'] : SEVERITIES;
   const reposWith = (s: ReportSeverity) => [
-    ...new Set((report?.findings ?? []).filter((f) => f.severity === s && f.status !== 'wont_fix').map((f) => f.sourceName.replace(/\s*[#!]\d+$/, ''))),
+    ...new Set(
+      (report?.findings ?? [])
+        .filter((f) => f.severity === s && f.status !== 'wont_fix')
+        .map((f) => f.repo ?? f.sourceName.replace(/\s*[#!]\d+$/, '')),
+    ),
   ];
   const select = 'rounded-md border border-ink-line bg-ink-soft px-3 py-2 text-[13px] text-white outline-none';
 
@@ -190,6 +194,11 @@ export function FindingsExplorer({
       {report && (
         <>
           {scope === 'security' && <IncompleteBanner items={report.incomplete} />}
+          {report.truncated && (
+            <p className="mb-4 text-[12.5px] text-[#F0CE9A]">
+              This window holds more activity than one report reads, so these numbers are partial. Pick a shorter window or a single repository.
+            </p>
+          )}
 
           <SectionTitle>Overview</SectionTitle>
           <div className={`mb-5 grid gap-3 ${cardSeverities.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-4'}`}>

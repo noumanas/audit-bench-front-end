@@ -28,6 +28,21 @@ interface PrRow {
 
 const repoOf = (name: string) => name.replace(/\s*[#!]\d+$/, '').trim();
 
+/** The repository from the PR's URL (same for manual and automatic reviews), else from its name. Mirrors the backend's repoIdentity. */
+function repoIdentity(s: ScanJob): string {
+  if (s.pullRequestUrl) {
+    try {
+      const path = new URL(s.pullRequestUrl).pathname.replace(/^\/+/, '');
+      if (path.includes('/-/')) return path.split('/-/')[0];
+      const m = /^(.+?)\/(?:pull|pull-requests)\/\d+/.exec(path);
+      if (m) return m[1];
+    } catch {
+      // Not a URL.
+    }
+  }
+  return repoOf(s.sourceName);
+}
+
 function toRows(scans: ScanJob[]): PrRow[] {
   const groups = new Map<string, ScanJob[]>();
   for (const s of scans) {
@@ -47,7 +62,7 @@ function toRows(scans: ScanJob[]): PrRow[] {
         reviews: list.length,
         title: snap?.title || latest.sourceName,
         number: /[#!](\d+)$/.exec(latest.sourceName)?.[1] ?? null,
-        repo: repoOf(latest.sourceName).split('/').pop() ?? latest.sourceName,
+        repo: repoIdentity(latest).split('/').pop() ?? latest.sourceName,
         author: snap?.author ?? null,
         state,
       };
@@ -119,14 +134,14 @@ export default function ReviewsPage() {
   // The busiest repository among what's showing, for the "repo is" suggestion.
   const topRepo = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const r of base) counts.set(repoOf(r.latest.sourceName), (counts.get(repoOf(r.latest.sourceName)) ?? 0) + 1);
+    for (const r of base) counts.set(repoIdentity(r.latest), (counts.get(repoIdentity(r.latest)) ?? 0) + 1);
     return [...counts.entries()].sort((a, b) => b[1] - a[1])[0] ?? null;
   }, [base]);
 
   const q = query.trim().toLowerCase();
   const filtered = base.filter(
     (r) =>
-      (!chips.has('repo') || (topRepo && repoOf(r.latest.sourceName) === topRepo[0])) &&
+      (!chips.has('repo') || (topRepo && repoIdentity(r.latest) === topRepo[0])) &&
       (!chips.has('blocked') || r.latest.verdict === 'do_not_ship') &&
       (!chips.has('attention') || reviewNote(r.latest) !== null || r.latest.verdict === 'do_not_ship') &&
       (!chips.has('merged') || r.state === 'merged') &&
