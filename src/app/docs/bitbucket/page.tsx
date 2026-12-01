@@ -38,8 +38,9 @@ export default function BitbucketDocs() {
         <Step title="Add the webhook in Bitbucket">
           <p>
             In the repository, open <strong>Repository settings → Webhooks → Add webhook</strong>. Paste the URL and
-            the secret, and under triggers choose <strong>Pull Request: Created</strong> and{' '}
-            <strong>Pull Request: Updated</strong>. Save.
+            the secret, and under triggers choose <strong>Pull Request: Created</strong>,{' '}
+            <strong>Pull Request: Updated</strong>, <strong>Merged</strong> and <strong>Declined</strong>. Save. The
+            last two let Code Review show when a pull request is merged or declined.
           </p>
         </Step>
       </Steps>

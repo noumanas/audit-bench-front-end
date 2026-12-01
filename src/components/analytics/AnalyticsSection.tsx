@@ -93,6 +93,8 @@ export function AnalyticsSection() {
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load analytics.'));
   }, [days, repo]);
 
+  // The riskiest list's longest bar, worked out once rather than for every row.
+  const maxWeight = Math.max(1, ...(overview?.riskiest ?? []).map((r) => r.criticalCount * 2 + r.highCount));
   const verdictTotal = overview
     ? overview.verdictBreakdown.pass + overview.verdictBreakdown.needs_work + overview.verdictBreakdown.do_not_ship
     : 0;
@@ -353,7 +355,6 @@ export function AnalyticsSection() {
                 <div className="space-y-2.5">
                   {overview.riskiest.map((item, i) => {
                     const weight = item.criticalCount * 2 + item.highCount;
-                    const maxWeight = Math.max(...overview.riskiest.map((r) => r.criticalCount * 2 + r.highCount), 1);
                     return (
                       <div key={`${item.label}:${i}`}>
                         <div className="mb-1 flex items-center gap-2 text-[12px]">

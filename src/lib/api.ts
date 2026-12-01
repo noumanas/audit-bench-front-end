@@ -25,6 +25,9 @@ import {
   AdminUserUsageDetail,
   AnalyticsOverview,
   AnalyticsTrend,
+  FindingsReport,
+  OrgActivityEntry,
+  PrReviewReport,
   ComplianceFramework,
   ComplianceReport,
   DoraMetrics,
@@ -1153,6 +1156,38 @@ export function getAnalyticsOverview(
   return fetch(`${API_URL}/analytics/overview?days=${days}${repoQuery(repo)}`, {
     headers: authHeaders(),
   }).then((res) => unwrap<AnalyticsOverview>(res));
+}
+
+/** Findings across scans and PR reviews: "security" for the Security page, "all" for Bugs caught. */
+export function getFindingsReport(
+  days: number,
+  scope: "security" | "all",
+  repo?: string,
+): Promise<FindingsReport> {
+  return fetch(`${API_URL}/analytics/findings?days=${days}&scope=${scope}${repoQuery(repo)}`, {
+    headers: authHeaders(),
+  }).then((res) => unwrap<FindingsReport>(res));
+}
+
+/** Pull request review analytics, with the previous window for comparison. */
+export function getPrReviewReport(days: number, repo?: string): Promise<PrReviewReport> {
+  return fetch(`${API_URL}/analytics/pr-reviews?days=${days}${repoQuery(repo)}`, {
+    headers: authHeaders(),
+  }).then((res) => unwrap<PrReviewReport>(res));
+}
+
+/** Asks GitHub where recently reviewed pull requests now stand; at most once a minute. */
+export function refreshPrStates(): Promise<{ checked: number; updated: number; skipped?: string }> {
+  return fetch(`${API_URL}/github/pr-states/refresh`, { method: "POST", headers: authHeaders() }).then((res) =>
+    unwrap<{ checked: number; updated: number; skipped?: string }>(res),
+  );
+}
+
+/** The team's audit log (owners and admins only). */
+export function getOrganizationActivity(): Promise<OrgActivityEntry[]> {
+  return fetch(`${API_URL}/organization/activity`, { headers: authHeaders() }).then((res) =>
+    unwrap<OrgActivityEntry[]>(res),
+  );
 }
 
 export function getAnalyticsTrend(
