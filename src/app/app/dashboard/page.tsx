@@ -12,7 +12,7 @@ import { UsageStrip } from '@/components/UsageStrip';
 import { RequireAuth } from '@/components/RequireAuth';
 import { AnalyticsSection } from '@/components/analytics/AnalyticsSection';
 import { DoraSection } from '@/components/analytics/DoraSection';
-import { PageHeader } from '@/components/PageHeader';
+import { AppPage, headerButton } from '@/components/AppPage';
 import { useAuth } from '@/lib/AuthContext';
 import { formatDateTime, timeAgo } from '@/lib/time';
 import {
@@ -218,61 +218,35 @@ function DashboardPageInner() {
   const isNew = loaded && !error && audits.length === 0 && scans.length === 0;
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-10">
-      <PageHeader
-        kicker="Dashboard"
-        title={`${isNew ? 'Welcome' : 'Welcome back'}${user?.name ? `, ${user.name.split(' ')[0]}` : ''}`}
-        description="Your recent audits and scans, code-health trends, and plan usage."
-        action={
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href="/app/repository"
-              className="inline-flex items-center gap-1.5 rounded-md border border-ink-line px-3.5 py-2 text-sm font-bold text-white transition-colors hover:border-cobalt"
-            >
-              <GitBranchIcon className="h-4 w-4" />
-              Scan a repository
-            </Link>
-            <Link
-              href="/app"
-              className="shadow-panel inline-flex items-center gap-1.5 rounded-md bg-cobalt px-3.5 py-2 text-sm font-bold text-white transition-transform hover:-translate-y-px"
-            >
-              New audit
-              <ArrowRightIcon className="h-4 w-4" />
-            </Link>
-          </div>
-        }
-      />
-
-      <nav
-        role="tablist"
-        aria-label="Dashboard sections"
-        className="-mt-2 mb-6 flex gap-1 overflow-x-auto border-b border-ink-line"
-      >
-        {TABS.map((t) => {
-          const Icon = t.icon;
-          const active = tab === t.key;
-          const count = counts[t.key];
-          return (
-            <button
-              key={t.key}
-              role="tab"
-              aria-selected={active}
-              onClick={() => goTab(t.key)}
-              className={`-mb-px flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
-                active ? 'border-cobalt text-white' : 'border-transparent text-muted-on-ink hover:text-white'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {t.label}
-              {count != null && (
-                <span className="rounded-full bg-ink-line px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums">
-                  {count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
+    <AppPage
+      crumbs={['Overview', TABS.find((t) => t.key === tab)!.label]}
+      actions={
+        <>
+          <Link href="/app/repository" className={headerButton}>
+            <GitBranchIcon className="h-4 w-4" />
+            Scan a repository
+          </Link>
+          <Link
+            href="/app"
+            className="inline-flex items-center gap-1.5 rounded-md bg-cobalt px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-cobalt-dark"
+          >
+            New audit
+            <ArrowRightIcon className="h-4 w-4" />
+          </Link>
+        </>
+      }
+      tabs={TABS.map((t) => ({ key: t.key, label: t.label, badge: counts[t.key] }))}
+      activeTab={tab}
+      onTab={goTab}
+    >
+      <div>
+      {tab === 'overview' && (
+        <p className="mb-5 text-[15px] text-white">
+          {isNew ? 'Welcome' : 'Welcome back'}
+          {user?.name ? `, ${user.name.split(' ')[0]}` : ''}
+          <span className="text-muted-on-ink"> · your recent audits and scans, code-health trends and plan usage.</span>
+        </p>
+      )}
 
       {error && (
         <div className="mb-6 rounded-lg border border-critical/40 bg-critical/10 px-3.5 py-2.5 text-[13px] text-[#F3B7BF]">
@@ -354,7 +328,8 @@ function DashboardPageInner() {
           <DeleteAccountCard />
         </>
       )}
-    </div>
+      </div>
+    </AppPage>
   );
 }
 

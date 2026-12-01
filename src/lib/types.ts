@@ -704,6 +704,74 @@ export interface AnalyticsOverview {
   criticalIssues: CriticalIssue[];
 }
 
+export type ReportSeverity = 'critical' | 'high' | 'medium' | 'low';
+
+/** One finding in the cross-review findings report (backend analytics/findings-report.ts). */
+export interface ReportFinding {
+  scanId: string;
+  scanFileId: string;
+  index: number;
+  title: string;
+  severity: ReportSeverity;
+  category: string;
+  path: string;
+  line: number | null;
+  sourceName: string;
+  sourceType: string;
+  pullRequest: boolean;
+  pullRequestUrl: string | null;
+  createdAt: string;
+  status: FindingStatus;
+  verification?: 'confirmed' | 'uncertain';
+  source?: 'ai' | 'tool';
+}
+
+/** Findings across scans and PR reviews: the Security page and Analytics → Bugs caught. */
+export interface FindingsReport {
+  windowDays: number;
+  scope: 'security' | 'all';
+  open: Record<ReportSeverity, { findings: number; reviews: number }>;
+  byDay: Array<{ date: string } & Record<ReportSeverity, number>>;
+  topRepos: Array<{ repo: string; open: number }>;
+  statusCounts: Record<FindingStatus, number>;
+  findings: ReportFinding[];
+  totalFindings: number;
+  incomplete: Array<{ id: string; sourceName: string; pullRequestUrl: string | null; reason: string; createdAt: string }>;
+}
+
+export interface PrPeriodTotals {
+  pullRequests: number;
+  reviews: number;
+  avgReviewSeconds: number | null;
+  bugsCaught: number;
+}
+
+/** Analytics → PR reviews (backend analytics/pr-review-report.ts). */
+export interface PrReviewReport {
+  windowDays: number;
+  current: PrPeriodTotals;
+  previous: PrPeriodTotals;
+  byDay: Array<{ date: string; reviews: number; pullRequests: number; bugs: number; avgReviewSeconds: number | null } & Record<ReportSeverity, number>>;
+  topRepos: {
+    byReviews: Array<{ repo: string; value: number }>;
+    byBugs: Array<{ repo: string; value: number }>;
+    byReviewTime: Array<{ repo: string; value: number }>;
+  };
+  verdicts: { pass: number; needs_work: number; do_not_ship: number };
+  addressed: { accepted: number; dismissed: number; ignored: number; rate: number | null; byDay: Array<{ date: string; accepted: number; total: number }> };
+  ratings: { up: number; down: number; byDay: Array<{ date: string; up: number; down: number }> };
+}
+
+/** One line of a team's audit log (Settings → Audit log). */
+export interface OrgActivityEntry {
+  id: string;
+  kind: 'signup' | 'login' | 'login_failed' | 'plan_requested' | 'plan_approved' | 'plan_rejected' | 'password_reset' | 'pr_review' | 'repo_scan' | 'file_audit';
+  actor: { email: string; name: string | null } | null;
+  detail: string | null;
+  target: string | null;
+  createdAt: string;
+}
+
 export interface TrendPoint {
   date: string;
   audits: number;
@@ -794,7 +862,9 @@ export interface ScanJob {
   /** Who ran it — only they can delete it. */
   userId?: string;
   /** GitHub PR reviews: GitHub's merge state and CI at review time, and the verdict computed from it. */
-  prSnapshot?: Omit<PublicPullRequest, 'readiness'> | null;
+  prSnapshot?: (Omit<PublicPullRequest, 'readiness'> & { author?: string | null }) | null;
+  /** PR/MR reviews: where the pull request stands now. Null on other scans. */
+  prState?: 'open' | 'merged' | 'closed' | null;
   /** Set when the review posts back to GitHub/GitLab; null when it was kept in the app. */
   prContext?: unknown;
   prPublishedAt?: string | null;

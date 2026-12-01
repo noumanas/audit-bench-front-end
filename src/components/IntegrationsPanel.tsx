@@ -30,7 +30,7 @@ function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }
   );
 }
 
-function BadgeSection() {
+export function BadgeSection() {
   const [token, setToken] = useState<string | null>(null);
   const [repo, setRepo] = useState('');
   const [loading, setLoading] = useState(true);
@@ -100,7 +100,7 @@ function BadgeSection() {
   );
 }
 
-function ApiKeySection() {
+export function ApiKeySection() {
   const [apiKey, setApiKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [rotating, setRotating] = useState(false);
@@ -200,7 +200,7 @@ function ApiKeySection() {
 
 const PROVIDER_LABEL: Record<WebhookProvider, string> = { github: 'GitHub', gitlab: 'GitLab', bitbucket: 'Bitbucket' };
 
-function WebhookSection() {
+export function WebhookSection() {
   const [configs, setConfigs] = useState<WebhookConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [provider, setProvider] = useState<WebhookProvider>('github');
@@ -394,8 +394,9 @@ function SetupInstructions({ config }: { config: WebhookConfig }) {
         ) : config.provider === 'bitbucket' ? (
           <>
             In your repository → Repository settings → Webhooks → Add webhook. Paste the URL above, set the secret to
-            the one above, and under Triggers choose <strong>Pull Request: Created</strong> and <strong>Updated</strong>
-            . New and updated pull requests are then reviewed automatically.
+            the one above, and under Triggers choose <strong>Pull Request: Created</strong>, <strong>Updated</strong>,{' '}
+            <strong>Merged</strong> and <strong>Declined</strong>. New and updated pull requests are then reviewed
+            automatically, and Code Review shows when each one is merged or declined.
           </>
         ) : (
           <>
