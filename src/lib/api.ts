@@ -1496,3 +1496,51 @@ export function deleteRevenuePayment(id: string): Promise<unknown> {
     headers: authHeaders(),
   }).then((res) => unwrap<unknown>(res));
 }
+
+// ---------- Dynamic security scan ----------
+
+export function listScanTargets(): Promise<import('./types').ScanTarget[]> {
+  return fetch(`${API_URL}/dynamic-scan/targets`, { headers: authHeaders() }).then((res) =>
+    unwrap<import('./types').ScanTarget[]>(res),
+  );
+}
+
+export function requestScanTarget(hostname: string, allowlistPaths?: string[]): Promise<import('./types').ScanTarget> {
+  return fetch(`${API_URL}/dynamic-scan/targets`, {
+    method: 'POST',
+    headers: jsonHeaders(),
+    body: JSON.stringify({ hostname, allowlistPaths }),
+  }).then((res) => unwrap<import('./types').ScanTarget>(res));
+}
+
+export function verifyScanTarget(id: string): Promise<import('./types').ScanTarget> {
+  return fetch(`${API_URL}/dynamic-scan/targets/${id}/verify`, { method: 'POST', headers: authHeaders() }).then((res) =>
+    unwrap<import('./types').ScanTarget>(res),
+  );
+}
+
+export function deleteScanTarget(id: string): Promise<{ ok: true }> {
+  return fetch(`${API_URL}/dynamic-scan/targets/${id}`, { method: 'DELETE', headers: authHeaders() }).then((res) =>
+    unwrap<{ ok: true }>(res),
+  );
+}
+
+export function startScanRun(targetId: string, objective?: string): Promise<{ id: string; status: string }> {
+  return fetch(`${API_URL}/dynamic-scan/runs`, {
+    method: 'POST',
+    headers: jsonHeaders(),
+    body: JSON.stringify({ targetId, objective }),
+  }).then((res) => unwrap<{ id: string; status: string }>(res));
+}
+
+export function listScanRuns(): Promise<import('./types').ScanRunSummary[]> {
+  return fetch(`${API_URL}/dynamic-scan/runs`, { headers: authHeaders() }).then((res) =>
+    unwrap<import('./types').ScanRunSummary[]>(res),
+  );
+}
+
+export function getScanRun(id: string): Promise<import('./types').ScanRun> {
+  return fetch(`${API_URL}/dynamic-scan/runs/${id}`, { headers: authHeaders() }).then((res) =>
+    unwrap<import('./types').ScanRun>(res),
+  );
+}

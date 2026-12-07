@@ -136,6 +136,7 @@ export default function RootLayout({
             function gtag(){window.dataLayer.push(arguments);}
             gtag('js', new Date());
             gtag('config', 'G-FEK7GDD0FH');
+            gtag('config', 'AW-18620120757');
           `}
         </Script>
       </head>
