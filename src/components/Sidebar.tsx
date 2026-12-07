@@ -42,6 +42,7 @@ const RUN: NavLink[] = [
 ];
 
 const PRODUCTS: NavLink[] = [
+  { href: '/app/dynamic-scan', label: 'Dynamic scan', icon: ShieldIcon, tag: 'Beta' },
   { href: '/app/compliance', label: 'Compliance', icon: ShieldIcon, tag: 'Team' },
   // Enterprise only: the page shows an upgrade prompt to other plans (see DueDiligenceGate).
   { href: '/app/due-diligence', label: 'Due diligence', icon: FileIcon, tag: 'Enterprise' },

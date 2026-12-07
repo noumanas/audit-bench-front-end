@@ -1259,3 +1259,60 @@ export interface ReviewQuality {
     tokensPerFinding: number | null;
   };
 }
+
+// ---------- Dynamic security scan (src/dynamic-scan on the backend) ----------
+
+export type ScanTargetStatus = 'pending' | 'verified';
+
+export interface ScanTarget {
+  id: string;
+  hostname: string;
+  method: string;
+  status: ScanTargetStatus;
+  allowlistPaths: string[];
+  verifiedAt: string | null;
+  lastCheckedAt: string | null;
+  challenge: { type: 'dns_txt'; name: string; value: string };
+}
+
+export type ScanConclusion = 'success' | 'neutral' | 'failure';
+export type ScanRunStatus = 'running' | 'completed' | 'failed';
+
+export interface ScanRunSummary {
+  id: string;
+  targetHostname: string;
+  status: ScanRunStatus;
+  checkConclusion: ScanConclusion | null;
+  candidateCount: number;
+  summary: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface MappedFindingView {
+  finding: {
+    tool: string;
+    title: string;
+    severity: 'critical' | 'high' | 'medium' | 'low' | 'info';
+    url?: string;
+    method?: string;
+    evidence: string;
+    rationale: string;
+  };
+  route: { file: string; line: number; pattern: string; method: string; framework: string } | null;
+  confidence: 'exact' | 'none';
+  inChangedFile: boolean;
+  introducedByPr: boolean;
+}
+
+export interface ScanRun extends ScanRunSummary {
+  targetId: string;
+  objective: string | null;
+  provider: string | null;
+  stoppedBecause: string | null;
+  findings: MappedFindingView[] | null;
+  comment: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  error: string | null;
+}
