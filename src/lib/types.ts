@@ -215,6 +215,8 @@ export interface AdminUserUsageDetail {
   };
   quota: Usage;
   daily: Array<{ date: string; audits: number; scans: number; aiRuns: number; tokens: number }>;
+  /** One entry per UTC day, Sunday 52 weeks back through today: the contribution calendar. */
+  calendar?: Array<{ date: string; runs: number; aiRuns: number }>;
   totals: { audits: number; scans: number; inputTokens: number; outputTokens: number };
   recent: Array<{
     kind: 'audit' | 'scan';

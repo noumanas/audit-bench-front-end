@@ -7,12 +7,13 @@ import { formatDateTime, timeAgo } from '@/lib/time';
 import { VerdictBadge } from '@/components/VerdictBadge';
 import { UsageMeter, compactNumber } from './usageDisplay';
 import { ActivityBadge, Location, activityDetail, deviceLabel, locationLabel, methodLabel } from './activityDisplay';
+import { ContributionCalendar, calendarFromDaily } from './ContributionCalendar';
 
 const ROLE_LABEL: Record<Role, string> = { user: 'User', admin: 'Admin', super_admin: 'Super Admin' };
 
 /**
  * Slide-over with everything about one user: plan and term, quota meters,
- * a 30-day activity chart, token totals, recent runs and account actions.
+ * a GitHub-style contribution calendar, token totals, recent runs and account actions.
  * Changes are reported back through onChanged so the list row updates
  * without a full reload.
  */
@@ -112,7 +113,7 @@ export function AdminUserDrawer({
       aria-label={`User ${user.email}`}
     >
       <button className="absolute inset-0 cursor-default bg-black/50" aria-label="Close" onClick={onClose} />
-      <aside className="relative flex h-full w-full max-w-[560px] flex-col overflow-y-auto border-l border-ink-line bg-ink shadow-2xl">
+      <aside className="relative flex h-full w-full max-w-[760px] flex-col overflow-y-auto border-l border-ink-line bg-ink shadow-2xl">
         <header className="sticky top-0 z-10 flex items-start gap-3 border-b border-ink-line bg-ink-soft px-5 py-4">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
@@ -189,8 +190,11 @@ export function AdminUserDrawer({
                     limit={detail.quota.repoScanLimit}
                   />
                 </div>
-                <ActivityChart daily={detail.daily} />
-                <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="mt-3">
+                  <ContributionCalendar days={detail.calendar ?? calendarFromDaily(detail.daily)} />
+                </div>
+                <LastThirtyDays daily={detail.daily} />
+                <dl className="mt-3 grid grid-cols-2 overflow-hidden rounded-lg border border-ink-line bg-ink-soft sm:grid-cols-4">
                   <Stat label="Audits (all time)" value={detail.totals.audits.toLocaleString()} />
                   <Stat label="Scans (all time)" value={detail.totals.scans.toLocaleString()} />
                   <Stat
@@ -214,39 +218,7 @@ export function AdminUserDrawer({
             ) : detail.recent.length === 0 ? (
               <p className="text-[13px] text-muted-on-ink">No audits or scans yet.</p>
             ) : (
-              <ul className="divide-y divide-ink-line overflow-hidden rounded-lg border border-ink-line">
-                {detail.recent.map((r) => (
-                  <li key={`${r.kind}:${r.id}`} className="flex items-center gap-3 bg-ink-soft px-3.5 py-2.5">
-                    <span className="w-10 shrink-0 text-[10px] text-muted-on-ink uppercase">{r.kind}</span>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-mono text-[12px] text-white">{r.label}</div>
-                      <div className="text-[11px] text-muted-on-ink">
-                        {r.usedAi
-                          ? `AI · ${r.provider}${r.tokens > 0 ? ` · ${compactNumber(r.tokens)} tokens` : ''}`
-                          : 'Local checks only'}
-                        {r.posted === 'posted' && <span className="text-pass"> · Posted to PR</span>}
-                        {r.posted === 'failed' && (
-                          <span className="text-[#F3B7BF]" title={r.postError ?? undefined}>
-                            {' '}
-                            · Not posted to PR
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    {r.verdict && r.status === 'completed' ? (
-                      <VerdictBadge verdict={r.verdict} />
-                    ) : (
-                      <span className="text-[10px] text-muted-on-ink uppercase">{r.status}</span>
-                    )}
-                    <span
-                      className="w-20 shrink-0 text-right text-[11px] text-muted-on-ink"
-                      title={formatDateTime(r.createdAt)}
-                    >
-                      {timeAgo(r.createdAt)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <RecentRuns runs={detail.recent} />
             )}
           </Section>
 
@@ -446,9 +418,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Stat({ label, value, title }: { label: string; value: string; title?: string }) {
   return (
-    <div className="rounded-lg border border-ink-line bg-ink-soft px-3 py-2" title={title}>
-      <dd className="font-mono text-base font-bold text-white tabular-nums">{value}</dd>
-      <dt className="text-[10px] text-muted-on-ink">{label}</dt>
+    <div className="border-ink-line px-3.5 py-2.5 sm:[&:not(:first-child)]:border-l" title={title}>
+      <dd className="text-[15px] font-semibold text-white tabular-nums">{value}</dd>
+      <dt className="text-[11px] text-muted-on-ink">{label}</dt>
     </div>
   );
 }
@@ -462,47 +434,129 @@ function Info({ label, value, title }: { label: string; value: string; title?: s
   );
 }
 
-/** 30 daily bars: total runs, with the AI-using share in cobalt. */
-function ActivityChart({ daily }: { daily: AdminUserUsageDetail['daily'] }) {
-  const max = Math.max(1, ...daily.map((d) => d.audits + d.scans));
+/** The 30-day line under the calendar: runs, AI share and tokens. */
+function LastThirtyDays({ daily }: { daily: AdminUserUsageDetail['daily'] }) {
   const runs = daily.reduce((s, d) => s + d.audits + d.scans, 0);
   const ai = daily.reduce((s, d) => s + d.aiRuns, 0);
   const tokens = daily.reduce((s, d) => s + d.tokens, 0);
-  const w = 480;
-  const h = 72;
-  const bw = w / daily.length;
   return (
-    <div className="mt-3 rounded-lg border border-ink-line bg-ink-soft p-3">
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-[11px] text-muted-on-ink">
-        <span className="tracking-wide uppercase">Last 30 days</span>
+    <p className="mt-2 text-[12px] text-muted-on-ink">
+      Last 30 days: <span className="text-white">{runs.toLocaleString()}</span> {runs === 1 ? 'run' : 'runs'} ·{' '}
+      <span className="text-[#c5b3ff]">{ai.toLocaleString()} used AI</span> ·{' '}
+      <span title={tokens.toLocaleString()}>{compactNumber(tokens)} tokens</span>
+    </p>
+  );
+}
+
+type Run = AdminUserUsageDetail['recent'][number];
+
+/** "owner/repo#12" → repo and PR number, so the number stays visible when the repo name truncates. */
+function splitLabel(label: string): { name: string; number: string | null } {
+  const m = /^(.*)#(\d+)$/.exec(label);
+  return m ? { name: m[1], number: m[2] } : { name: label, number: null };
+}
+
+const RUN_ICON_COLOR = { pass: '#3fb56f', warn: '#f0a64a', fail: '#f07a89', pending: '#adadad' } as const;
+
+/** Small status glyph in the GitHub style: a ring with a check, dot or cross. */
+function RunIcon({ run }: { run: Run }) {
+  const kind: keyof typeof RUN_ICON_COLOR =
+    run.status !== 'completed'
+      ? run.status === 'failed'
+        ? 'fail'
+        : 'pending'
+      : run.verdict === 'pass'
+        ? 'pass'
+        : run.verdict === 'do_not_ship'
+          ? 'fail'
+          : 'warn';
+  const color = RUN_ICON_COLOR[kind];
+  return (
+    <svg viewBox="0 0 16 16" className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.75" fill="none" stroke={color} strokeWidth="1.5" />
+      {kind === 'pass' && (
+        <path
+          d="M5 8.2l2 2 4-4.2"
+          fill="none"
+          stroke={color}
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+      {kind === 'fail' && (
+        <path d="M5.75 5.75l4.5 4.5m0-4.5l-4.5 4.5" stroke={color} strokeWidth="1.6" strokeLinecap="round" />
+      )}
+      {kind === 'warn' && <circle cx="8" cy="8" r="2.5" fill={color} />}
+      {kind === 'pending' && <circle cx="8" cy="8" r="1.5" fill={color} />}
+    </svg>
+  );
+}
+
+/** Recent audits and scans as a GitHub-style list: a header with counts, then one compact row per run. */
+function RecentRuns({ runs }: { runs: Run[] }) {
+  const scans = runs.filter((r) => r.kind === 'scan').length;
+  const audits = runs.length - scans;
+  return (
+    <div className="overflow-hidden rounded-lg border border-ink-line">
+      <div className="flex items-center gap-4 border-b border-ink-line bg-[#1a1a1a] px-3.5 py-2 text-[12px] text-muted-on-ink">
         <span>
-          {runs} runs · <span className="text-cobalt">{ai} used AI</span> · {compactNumber(tokens)} tokens
+          <span className="font-semibold text-white">{scans}</span> {scans === 1 ? 'scan' : 'scans'}
         </span>
+        <span>
+          <span className="font-semibold text-white">{audits}</span> {audits === 1 ? 'audit' : 'audits'}
+        </span>
+        <span className="ml-auto">Latest {runs.length}</span>
       </div>
-      <svg
-        viewBox={`0 0 ${w} ${h}`}
-        className="h-[72px] w-full"
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={`${runs} runs in the last 30 days, ${ai} used AI`}
-      >
-        {daily.map((d, i) => {
-          const total = d.audits + d.scans;
-          const th = (total / max) * (h - 4);
-          const ah = (d.aiRuns / max) * (h - 4);
+      <ul className="divide-y divide-ink-line">
+        {runs.map((r) => {
+          const { name, number } = splitLabel(r.label);
           return (
-            <g key={d.date}>
-              <title>{`${d.date}: ${total} runs, ${d.aiRuns} with AI, ${d.tokens.toLocaleString()} tokens`}</title>
-              <rect x={i * bw + 1} y={h - th} width={bw - 2} height={th} rx="1.5" fill="#303030" />
-              <rect x={i * bw + 1} y={h - ah} width={bw - 2} height={ah} rx="1.5" fill="#7546F4" />
-            </g>
+            <li key={`${r.kind}:${r.id}`} className="flex gap-2.5 bg-ink-soft px-3.5 py-2.5 hover:bg-[#191919]">
+              <RunIcon run={r} />
+              <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="flex min-w-0 items-baseline text-[13px]" title={r.label}>
+                    <span className="truncate font-semibold text-white">{name}</span>
+                    {number && <span className="shrink-0 pl-1 text-muted-on-ink">#{number}</span>}
+                  </span>
+                  {r.verdict && r.status === 'completed' ? (
+                    <VerdictBadge verdict={r.verdict} size="sm" />
+                  ) : (
+                    <span className="shrink-0 rounded-full border border-ink-line px-2 py-px text-[11px] leading-[18px] text-muted-on-ink">
+                      {r.status}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[12px] text-muted-on-ink">
+                  <span className="capitalize">{r.kind}</span>
+                  <span>·</span>
+                  {r.usedAi ? (
+                    <span>
+                      {r.provider}
+                      {r.tokens > 0 && (
+                        <span title={`${r.tokens.toLocaleString()} tokens`}> · {compactNumber(r.tokens)} tokens</span>
+                      )}
+                    </span>
+                  ) : (
+                    <span>local checks only</span>
+                  )}
+                  {r.posted === 'posted' && <span className="text-[#5cc98f]">· posted to PR</span>}
+                  {r.posted === 'failed' && (
+                    <span className="text-[#F3B7BF]" title={r.postError ?? undefined}>
+                      · not posted to PR
+                    </span>
+                  )}
+                  <span>·</span>
+                  <time dateTime={r.createdAt} title={formatDateTime(r.createdAt)}>
+                    {timeAgo(r.createdAt)}
+                  </time>
+                </div>
+              </div>
+            </li>
           );
         })}
-      </svg>
-      <div className="mt-1 flex justify-between font-mono text-[10px] text-muted-on-ink">
-        <span>{daily[0]?.date.slice(5)}</span>
-        <span>Today</span>
-      </div>
+      </ul>
     </div>
   );
 }
